@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import db
 import repo
 import i18n
+import imgutil
 
 passed = 0
 failed = 0
@@ -322,6 +323,17 @@ def main():
         check("纯文本伪装被拒绝", False, "未抛异常")
     except ValueError as e:
         check("纯文本伪装被拒绝", "无法识别" in str(e), str(e))
+
+    # ---------- safe_image 兜底（用户实测：.png.avif 双后缀暂存预览整页崩溃） ----------
+    # 根因两层：PIL 无 avif 插件 → st.image 抛错；兜底分支对 UploadedFile 调
+    # os.path.basename → TypeError 二次崩溃。回归：三类输入兜底均不再抛。
+    avif_bytes = b"\x00\x00\x00\x18ftypavif\x00\x00\x00\x00" + b"\x00" * 16
+    imgutil.safe_image(types.SimpleNamespace(name="x.png.avif", getvalue=lambda: avif_bytes),
+                       width=120)   # UploadedFile 型：data URI 直出（裸模式 st 仅告警）
+    imgutil.safe_image(types.SimpleNamespace(name="bad.heic", getvalue=lambda: heic_head),
+                       width=120)   # 浏览器不支持 heic → 文件名占位
+    imgutil.safe_image(os.path.join(db.PHOTOS_DIR, "no_such.png"), width=120)   # 路径型
+    check("safe_image 三类输入兜底不抛（avif/UploadedFile/路径）", True)
 
     # ---------- delete_item 唯一入口：单个删除 ----------
     d = repo.add_item(conn, "ITEM_20260820_004", "待删", cid, "2026-04-04", "", "", 0, "", "", "",
