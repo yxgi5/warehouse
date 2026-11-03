@@ -422,6 +422,21 @@ def main():
     assert card_btn is not None, "卡片视图未渲染打开详情按钮"
     print("✅ 容器卡片视图渲染 0 异常")
 
+    # ---- 回归（DuplicateWidgetID）：物品+容器两 Tab 同时卡片视图。st.tabs 每轮渲染
+    # 全部 Tab，两处「每页数量」selectbox 参数完全相同且曾均无 key → 撞自动 ID 整页崩
+    # （用户日志 2026-11-02）；修复后两 selectbox/页码 number_input 均带唯一 key ----
+    items_radio = at.tabs[0].radio[0]   # 物品视图切换（与 2e 同款访问方式）
+    items_radio.set_value(items_radio.options[-1])   # 卡片/Card 恒为末项，中英文通用
+    at.run()
+    assert len(at.exception) == 0, at.exception
+    print("✅ 物品+容器同时卡片视图 0 异常（page_size/页码控件已带唯一 key）")
+    items_radio.set_value(items_radio.options[0])    # 恢复列表视图
+    at.run()
+    assert len(at.exception) == 0, at.exception
+    # 两次 rerun 重建了容器 Tab 控件树，旧 card_btn 元素引用已失效，需重新查找
+    card_btn = find_button(at.tabs[5], label_contains="Open Details")
+    assert card_btn is not None, "恢复列表视图后容器卡片视图未还原"
+
     # 点开第一个容器详情页
     card_btn.click()
     at.run()
