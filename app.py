@@ -479,9 +479,8 @@ body.wh-list-fullscreen .st-key-fs_exit { display: block !important; }
 </script>
 """, height=0)
 
-# --- 日志与连接（连接复用：Streamlit 每次 rerun 不重复建连） ---
+# --- 日志与连接 ---
 db.setup_logging()
-get_conn = st.cache_resource(db.get_conn)
 
 # --- 会话状态初始化 ---
 if 'view_mode' not in st.session_state:
@@ -504,7 +503,14 @@ if 'list_fullscreen' not in st.session_state:
     st.session_state.list_fullscreen = False   # Step 3：列表全屏开关
 
 # --- 数据库连接 ---
-conn = get_conn()
+# 每会话独立连接：此前进程级共享单连接，任一会话的隐式写事务被 rollback
+# （UI 错误处理器 conn.rollback() / 迁移异常自动回滚）会中止其它会话在同一
+# 连接上在途的 fetchall——SQLITE_ABORT_ROLLBACK「abort due to ROLLBACK」整页崩
+# （2026-11-03 日志）。会话内各次 rerun 跨线程复用由 check_same_thread=False
+# 保证；跨会话文件级并发由 WAL + busy_timeout（db.get_conn）兜底。
+if "conn" not in st.session_state:
+    st.session_state.conn = db.get_conn()
+conn = st.session_state.conn
 
 # 每会话一次自动备份：放在 init_db（含旧库表结构迁移）之前 —— 迁移会重写表结构，
 # 备份必须是迁移前的完整快照（迁移中断可手动恢复）；首次全新库时 db 尚不存在，
