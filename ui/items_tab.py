@@ -614,7 +614,10 @@ def render_list_view(conn, df_all, total_items, container_options):
 def render_card_view(conn, df_all, total_items):
     # 每页数量：卡片是 4 列网格，档位取 4 的倍数（翻倍梯）→ 每页都是整行，
     # 不会出现半行孤卡；默认 96（24 行），库大时少翻页。
-    page_size = st.selectbox(i18n.t("items.page_size"), [48, 96, 192, 384], index=1)
+    # key 必填：st.tabs 每轮渲染全部 Tab，物品/容器两个卡片视图的 selectbox
+    # 参数完全相同，无 key 时自动 ID 撞 DuplicateWidgetID（两 Tab 同为卡片视图即崩）
+    page_size = st.selectbox(i18n.t("items.page_size"), [48, 96, 192, 384], index=1,
+                             key="items_page_size")
     total_pages = max(1, (total_items + page_size - 1) // page_size)
     if 'card_page' not in st.session_state:
         st.session_state.card_page = 1
@@ -628,7 +631,8 @@ def render_card_view(conn, df_all, total_items):
         if total_pages > 1:
             st.session_state.card_page = st.number_input(i18n.t("items.page_no"), min_value=1,
                                                          max_value=total_pages,
-                                                         value=st.session_state.card_page, step=1)
+                                                         value=st.session_state.card_page, step=1,
+                                                         key="items_page_no")
 
     start = (st.session_state.card_page - 1) * page_size
     end = start + page_size

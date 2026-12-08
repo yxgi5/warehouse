@@ -659,7 +659,9 @@ def render_card_view(conn, containers_df):
     total = len(containers_df)
     # 每页数量：与物品卡片视图同梯（4 列网格，档位取 4 的倍数翻倍，每页整行）；
     # 默认 96，容器数量级小，基本一页看全。
-    page_size = st.selectbox(i18n.t("items.page_size"), [48, 96, 192, 384], index=1)
+    # key 必填：与物品卡片视图同参数的 selectbox 撞自动 ID（见 items_tab 同款注释）
+    page_size = st.selectbox(i18n.t("items.page_size"), [48, 96, 192, 384], index=1,
+                             key="containers_page_size")
     total_pages = max(1, (total + page_size - 1) // page_size)
     if 'container_card_page' not in st.session_state:
         st.session_state.container_card_page = 1
@@ -674,7 +676,7 @@ def render_card_view(conn, containers_df):
             st.session_state.container_card_page = st.number_input(i18n.t("items.page_no"),
                                                                    min_value=1, max_value=total_pages,
                                                                    value=st.session_state.container_card_page,
-                                                                   step=1)
+                                                                   step=1, key="containers_page_no")
 
     start = (st.session_state.container_card_page - 1) * page_size
     df_page = containers_df.iloc[start:start + page_size]

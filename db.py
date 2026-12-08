@@ -54,6 +54,11 @@ def get_conn():
     """
     conn = sqlite3.connect(DB_PATH, check_same_thread=False)
     conn.execute("PRAGMA foreign_keys=ON")
+    # WAL：读写不互斥，跨连接的并发读/写不再抛 database is locked；
+    # busy_timeout：写锁短暂争用时等待 5s 而非立刻报错。备份走 VACUUM INTO
+    # 快照（WAL 感知），不受 journal_mode 切换影响。
+    conn.execute("PRAGMA journal_mode=WAL")
+    conn.execute("PRAGMA busy_timeout=5000")
     return conn
 
 
